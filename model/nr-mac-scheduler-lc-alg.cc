@@ -27,6 +27,13 @@ NrMacSchedulerLcAlgorithm::~NrMacSchedulerLcAlgorithm()
 {
 }
 
+void
+NrMacSchedulerLcAlgorithm::SetPolicyState(NrMacSchedulerLcPolicyState state)
+{
+    // Default implementation: algorithms without runtime policies ignore the state.
+    (void)state;
+}
+
 TypeId
 NrMacSchedulerLcAlgorithm::GetTypeId()
 {

@@ -10,7 +10,7 @@
 
 #include <algorithm>
 #include <iostream>
-
+#include "ns3/simulator.h"
 namespace ns3
 {
 
@@ -25,6 +25,13 @@ NrMacSchedulerLcQos::NrMacSchedulerLcQos()
 
 NrMacSchedulerLcQos::~NrMacSchedulerLcQos()
 {
+}
+
+void
+NrMacSchedulerLcQos::SetPolicyState(NrMacSchedulerLcPolicyState state)
+{
+    NS_LOG_FUNCTION(this << static_cast<uint32_t>(state));
+    m_policyState = state;
 }
 
 TypeId
@@ -182,8 +189,9 @@ NrMacSchedulerLcQos::DoAssignBytesToDlLC(const std::unordered_map<uint8_t, LCGPt
 }
 
 std::vector<NrMacSchedulerLcAlgorithm::Assignation>
-NrMacSchedulerLcQos::DoAssignBytesToUlLC(const std::unordered_map<uint8_t, LCGPtr>& ueLCG,
-                                         uint32_t tbs) const
+NrMacSchedulerLcQos::DoAssignBytesToUlLC(
+    const std::unordered_map<uint8_t, LCGPtr>& ueLCG,
+    uint32_t tbs) const
 {
     NS_LOG_FUNCTION(this);
     GetFirst GetLCGID;
@@ -191,10 +199,109 @@ NrMacSchedulerLcQos::DoAssignBytesToUlLC(const std::unordered_map<uint8_t, LCGPt
 
     std::vector<NrMacSchedulerLcAlgorithm::Assignation> ret;
 
+    // PFSM CONTROL_PRIORITY state:
+    // Allocate UL resources in ascending 5QI priority order.
+    // A lower priority value represents a higher priority.
+    if (m_policyState == NrMacSchedulerLcPolicyState::CONTROL_PRIORITY)
+    {static uint32_t priorityCallCount = 0;
+++priorityCallCount;
+
+if (priorityCallCount <= 20)
+{
+    std::cout << "[UL-PRIORITY] Called at "
+              << Simulator::Now().GetMilliSeconds()
+              << " ms, TBS=" << tbs
+              << " bytes" << std::endl;
+}
+        struct ActiveLc
+        {
+            uint8_t lcgId;
+            uint8_t lcId;
+            uint8_t priority;
+            uint32_t queueSize;
+        };
+
+        std::vector<ActiveLc> activeLcs;
+
+        for (const auto& lcg : ueLCG)
+        {
+            auto lcIds = GetLCG(lcg)->GetActiveLCIds();
+
+            for (const auto lcId : lcIds)
+            {
+                const auto& lc = GetLCG(lcg)->GetLC(lcId);
+
+                activeLcs.push_back({
+                    GetLCGID(lcg),
+                    lcId,
+                    lc->m_priority,
+                    GetLCG(lcg)->GetTotalSizeOfLC(lcId)
+                });
+            }
+        }
+
+        // Highest-priority logical channels are served first.
+        std::sort(
+            activeLcs.begin(),
+            activeLcs.end(),
+            [](const ActiveLc& a, const ActiveLc& b)
+            {
+                if (a.priority != b.priority)
+                {
+                    return a.priority < b.priority;
+                }
+
+                if (a.lcgId != b.lcgId)
+                {
+                    return a.lcgId < b.lcgId;
+                }
+
+                return a.lcId < b.lcId;
+            });
+
+        uint32_t bytesRemaining = tbs;
+
+        for (const auto& lc : activeLcs)
+        {
+            if (bytesRemaining < MAC_SUBHEADER_SIZE)
+            {
+                break;
+            }
+
+            // Never assign more bytes than the reported queue demand.
+            uint32_t bytesToAssign =
+                std::min(lc.queueSize, bytesRemaining);
+
+            // Assignments smaller than the MAC subheader are not useful.
+            if (bytesToAssign < MAC_SUBHEADER_SIZE)
+            {
+                continue;
+            }
+
+            ret.emplace_back(
+                lc.lcgId,
+                lc.lcId,
+                bytesToAssign);
+
+            bytesRemaining -= bytesToAssign;
+
+            NS_LOG_INFO(
+                "CONTROL_PRIORITY: LCG " << static_cast<uint32_t>(lc.lcgId)
+                << ", LCID " << static_cast<uint32_t>(lc.lcId)
+                << ", priority " << static_cast<uint32_t>(lc.priority)
+                << ", assigned " << bytesToAssign << " B");
+        }
+
+        return ret;
+    }
+
+    // NORMAL state: retain the original equal-share implementation.
     uint32_t activeLc = 0;
+
     for (const auto& lcg : ueLCG)
     {
         std::vector<uint8_t> lcs = GetLCG(lcg)->GetLCId();
+
         for (const auto& lcId : lcs)
         {
             if (GetLCG(lcg)->GetTotalSizeOfLC(lcId) > 0)
@@ -210,19 +317,29 @@ NrMacSchedulerLcQos::DoAssignBytesToUlLC(const std::unordered_map<uint8_t, LCGPt
     }
 
     uint32_t amountPerLC = tbs / activeLc;
-    NS_LOG_INFO("Total LC: " << activeLc << " each one will receive " << amountPerLC << " bytes");
+
+    NS_LOG_INFO(
+        "Total LC: " << activeLc
+        << " each one will receive " << amountPerLC << " bytes");
 
     for (const auto& lcg : ueLCG)
     {
         std::vector<uint8_t> lcs = GetLCG(lcg)->GetLCId();
+
         for (const auto& lcId : lcs)
         {
             if (GetLCG(lcg)->GetTotalSizeOfLC(lcId) > 0)
             {
-                NS_LOG_INFO("Assigned to LCID " << static_cast<uint32_t>(lcId) << " inside LCG "
-                                                << static_cast<uint32_t>(GetLCGID(lcg))
-                                                << " an amount of " << amountPerLC << " B");
-                ret.emplace_back(GetLCGID(lcg), lcId, amountPerLC);
+                NS_LOG_INFO(
+                    "Assigned to LCID " << static_cast<uint32_t>(lcId)
+                    << " inside LCG "
+                    << static_cast<uint32_t>(GetLCGID(lcg))
+                    << " an amount of " << amountPerLC << " B");
+
+                ret.emplace_back(
+                    GetLCGID(lcg),
+                    lcId,
+                    amountPerLC);
             }
         }
     }

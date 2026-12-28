@@ -37,7 +37,13 @@ class NR_EXPORT NrMacSchedulerLcQos : public NrMacSchedulerLcAlgorithm
      */
     ~NrMacSchedulerLcQos() override;
 
+    void SetPolicyState(NrMacSchedulerLcPolicyState state) override;
+
   private:
+    // Allocation methods are const; runtime policy updates are applied between scheduler events.
+    mutable NrMacSchedulerLcPolicyState m_policyState{
+        NrMacSchedulerLcPolicyState::NORMAL};
+
     /**
      * @brief Method to decide how to distribute the assigned bytes to the different LCs
      *        for the DL direction. This algorithm is based on the resource type and the

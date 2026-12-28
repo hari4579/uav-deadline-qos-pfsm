@@ -9,6 +9,7 @@
 #include "nr-mac-harq-vector.h"
 #include "nr-mac-scheduler-cqi-management.h"
 #include "nr-mac-scheduler-lcg.h"
+#include "nr-mac-scheduler-lc-alg.h"
 #include "nr-mac-scheduler-ue-info.h"
 #include "nr-mac-scheduler.h"
 #include "nr-phy-mac-common.h"
@@ -29,7 +30,6 @@ class NrTestMacSchedulerHarqRrReshape;
 class NrTestMacSchedulerHarqRrScheduleDlHarq;
 class NrMacSchedulerHarqRr;
 class NrMacSchedulerSrsDefault;
-class NrMacSchedulerLcAlgorithm;
 class NrFhSchedSapUser;
 class NrFhSchedSapProvider;
 
@@ -455,6 +455,11 @@ class NR_EXPORT NrMacSchedulerNs3 : public NrMacScheduler
      * @param type the LC Scheduler Algorithm Error model type
      */
     void SetLcSched(const TypeId& type);
+
+    /**
+     * @brief Update the runtime policy of the configured LC scheduler.
+     */
+    void SetLcSchedPolicyState(NrMacSchedulerLcPolicyState state);
 
     /**
      * @brief Set the starting value for the UL MCS

@@ -15,6 +15,16 @@
 namespace ns3
 {
 
+/**
+ * @brief Runtime logical-channel allocation policy state.
+ */
+enum class NrMacSchedulerLcPolicyState
+{
+    NORMAL,
+    CONTROL_PRIORITY,
+    DEGRADED
+};
+
 using Lcg = uint8_t;
 using LcId = uint8_t;
 using UnassignedBytes = uint32_t;
@@ -57,6 +67,12 @@ class NR_EXPORT NrMacSchedulerLcAlgorithm : public Object
      * @brief ~NrMacSchedulerLc deconstructor
      */
     ~NrMacSchedulerLcAlgorithm() override;
+
+    /**
+     * @brief Set the runtime LC allocation policy state.
+     * Base implementation intentionally does nothing.
+     */
+    virtual void SetPolicyState(NrMacSchedulerLcPolicyState state);
 
     /**
      * @brief Represent an assignation of bytes to a LCG/LC

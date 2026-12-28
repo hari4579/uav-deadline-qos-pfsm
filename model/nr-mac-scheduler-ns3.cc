@@ -359,6 +359,14 @@ NrMacSchedulerNs3::SetLcSched(const TypeId& type)
 }
 
 void
+NrMacSchedulerNs3::SetLcSchedPolicyState(NrMacSchedulerLcPolicyState state)
+{
+    NS_LOG_FUNCTION(this << static_cast<uint32_t>(state));
+    NS_ASSERT(m_schedLc != nullptr);
+    m_schedLc->SetPolicyState(state);
+}
+
+void
 NrMacSchedulerNs3::SetStartMcsUl(uint8_t v)
 {
     NS_LOG_FUNCTION(this);
